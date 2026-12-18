@@ -1324,7 +1324,7 @@ export default function TimesheetsSection({ isAdmin, isHr, leftAt = null }) {
 
   // Render sub-views first
   if (subView === "history") return <TimesheetHistory onBack={() => setSubView(null)} />;
-  if (subView === "report")  return <TimesheetReport  onBack={() => setSubView(null)} />;
+  if (subView === "report")  return <TimesheetReport  onBack={() => setSubView(null)} isAdmin={isAdmin} />;
   if (subView === "fee" && isAdmin) return <FeeReview onBack={() => setSubView(null)} />;
 
   return (
