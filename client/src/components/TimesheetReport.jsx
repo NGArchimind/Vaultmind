@@ -7,6 +7,8 @@ import { api } from "../api/client";
 import { datePreset, toCsv, downloadCsv, filterSummary } from "../utils/reportExport";
 import { DESIGN_GROUND, DESIGN_TEXT, TIMESHEETS_FULL, COMPARE_FULL } from "../constants";
 import { useDrillStack, DrillBreadcrumb, DrillView } from "./timesheetDrill";
+import OvertimeReview from "./OvertimeReview";
+import DatePresets, { DateRangeBar } from "./DatePresets";
 
 const CHART_COLORS = [
   TIMESHEETS_FULL, "#2a6496", COMPARE_FULL, "#7a6aaa", "#c28a20",
@@ -61,12 +63,22 @@ function formatWeekFull(mondayStr) {
   return `${mon.toLocaleDateString("en-GB", o)} – ${fri.toLocaleDateString("en-GB", { ...o, year: "numeric" })}`;
 }
 
-function SummaryCard({ label, value, sub, color }) {
+// onClick (optional) makes the card a link — used for the admin-only Overtime card.
+function SummaryCard({ label, value, sub, color, onClick, linkLabel }) {
+  const [hover, setHover] = useState(false);
   return (
-    <div style={{ flex: 1, minWidth: 160, background: "#fff", border: "1px solid #dde4e8", padding: "18px 22px" }}>
+    <div onClick={onClick}
+      onMouseEnter={onClick ? () => setHover(true) : undefined}
+      onMouseLeave={onClick ? () => setHover(false) : undefined}
+      style={{ flex: 1, minWidth: 160, background: "#fff", padding: "18px 22px",
+        border: `1px solid ${onClick && hover ? (color || TIMESHEETS_FULL) : "#dde4e8"}`,
+        cursor: onClick ? "pointer" : "default" }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: "#8a9aa8", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 300, color: color || DESIGN_TEXT, letterSpacing: "0.01em" }}>{value}</div>
       {sub && <div style={{ fontSize: 12, color: "#8a9aa8", marginTop: 4 }}>{sub}</div>}
+      {onClick && linkLabel && (
+        <div className="no-print" style={{ fontSize: 12, fontWeight: 600, color: color || TIMESHEETS_FULL, marginTop: 6, textDecoration: hover ? "underline" : "none" }}>{linkLabel} ›</div>
+      )}
     </div>
   );
 }
@@ -85,7 +97,8 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-export default function TimesheetReport({ onBack }) {
+export default function TimesheetReport({ onBack, isAdmin = false }) {
+  const [showOvertime, setShowOvertime] = useState(false); // admin-only Overtime Review page
   const [users,     setUsers]     = useState([]);
   const [projects,  setProjects]  = useState([]);
   const [entries,   setEntries]   = useState([]);
@@ -226,6 +239,17 @@ export default function TimesheetReport({ onBack }) {
 
   const handlePrint = () => window.print();
 
+  // Admin-only Overtime Review — opens with this report's current filters.
+  // (Placed after every hook above so the hook order never changes.)
+  if (showOvertime && isAdmin) {
+    return (
+      <OvertimeReview
+        onBack={() => setShowOvertime(false)}
+        initialFilters={{ user: filterUser, project: filterProject, from: filterFrom, to: filterTo }}
+      />
+    );
+  }
+
   const handleCsv = () => {
     const rows = fEntries.map(e => ({
       Date: e.entry_date,
@@ -276,6 +300,7 @@ export default function TimesheetReport({ onBack }) {
           <>
             <DrillBreadcrumb rootLabel="Reports & Analytics" stack={drill.stack} onNavigate={(i) => drill.popTo(i)} />
             <div style={{ marginTop: 16 }}>
+              <DateRangeBar from={filterFrom} to={filterTo} onChange={(f, t) => { setFilterFrom(f); setFilterTo(t); }} />
               <DrillView
                 frame={drill.stack[drill.stack.length - 1]}
                 entries={fEntries}
@@ -303,15 +328,7 @@ export default function TimesheetReport({ onBack }) {
             {projects.map(p => <option key={p.id} value={p.id}>{p.job_number ? `${p.job_number} — ${p.name}` : p.name}</option>)}
           </select>
 
-          <div style={{ display: "flex", gap: 4 }}>
-            {[["This week","week"],["Month","month"],["Quarter","quarter"],["Year","year"]].map(([label, key]) => (
-              <button key={key} type="button"
-                onClick={() => { const p = datePreset(key); setFilterFrom(p.from); setFilterTo(p.to); }}
-                style={{ ...selStyle, cursor: "pointer", background: "#f4f7f9" }}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <DatePresets from={filterFrom} to={filterTo} onChange={(f, t) => { setFilterFrom(f); setFilterTo(t); }} />
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 12, color: "#8a9aa8" }}>From</span>
@@ -354,7 +371,8 @@ export default function TimesheetReport({ onBack }) {
         {/* Summary cards */}
         <div style={{ display: "flex", gap: 16, marginBottom: 28, flexWrap: "wrap" }}>
           <SummaryCard label="Total hours" value={formatMins(totalMins)} sub={`${fEntries.length} entries`} color={TIMESHEETS_FULL} />
-          <SummaryCard label="Overtime" value={formatMins(totalOt)} sub="logged separately" color="#8a6a3a" />
+          <SummaryCard label="Overtime" value={formatMins(totalOt)} sub="logged separately" color="#8a6a3a"
+            onClick={isAdmin ? () => setShowOvertime(true) : undefined} linkLabel="View overtime" />
           <SummaryCard label="Utilisation" value={`${utilisationPct}%`} sub="billable share of hours" color={TIMESHEETS_FULL} />
           <SummaryCard label="Active projects" value={activeProjects} sub="with logged time" />
           <SummaryCard label="Staff" value={activeStaff} sub="with logged time" />
