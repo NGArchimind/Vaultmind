@@ -7,6 +7,9 @@ import { api } from "../api/client";
 import { datePreset, toCsv, downloadCsv, filterSummary } from "../utils/reportExport";
 import { DESIGN_GROUND, DESIGN_TEXT, TIMESHEETS_FULL, COMPARE_FULL } from "../constants";
 import { useDrillStack, DrillBreadcrumb, DrillView } from "./timesheetDrill";
+import DatePresets, { DateRangeBar } from "./DatePresets";
+
+const FEE_PRESETS = [["Month", "month"], ["Quarter", "quarter"], ["Year", "year"], ["All time", "all"]];
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
 
@@ -439,6 +442,7 @@ export default function FeeReview({ onBack }) {
               onNavigate={(i) => drill.popTo(i)}
             />
             <div style={{ padding: "24px 32px" }}>
+              <DateRangeBar from={fFrom} to={fTo} onChange={(f, t) => { setFFrom(f); setFTo(t); }} presets={FEE_PRESETS} />
               <DrillView
                 frame={drill.stack[drill.stack.length - 1]}
                 entries={dateScoped}
@@ -458,6 +462,7 @@ export default function FeeReview({ onBack }) {
               {drillProject.job_number ? `${drillProject.job_number} — ` : ""}{drillProject.name} · {feeSummary} · Generated {new Date().toISOString().slice(0, 10)}
             </p>
           </div>
+          <DateRangeBar from={fFrom} to={fTo} onChange={(f, t) => { setFFrom(f); setFTo(t); }} presets={FEE_PRESETS} />
           <ProjectDrillDown
             project={drillProject}
             entries={projectEntries}
@@ -528,12 +533,7 @@ export default function FeeReview({ onBack }) {
                 <option value="">All staff</option>
                 {users.map(u => <option key={u.id} value={u.id}>{u.email}</option>)}
               </select>
-              <div style={{ display: "flex", gap: 4 }}>
-                {[["Month","month"],["Quarter","quarter"],["Year","year"]].map(([label, key]) => (
-                  <button key={key} type="button" onClick={() => { const p = datePreset(key); setFFrom(p.from); setFTo(p.to); }}
-                    style={{ ...selStyle, cursor: "pointer", background: "#f4f7f9" }}>{label}</button>
-                ))}
-              </div>
+              <DatePresets from={fFrom} to={fTo} onChange={(f, t) => { setFFrom(f); setFTo(t); }} presets={FEE_PRESETS} />
               <input type="date" value={fFrom} onChange={e => setFFrom(e.target.value)} style={selStyle} />
               <span style={{ fontSize: 12, color: "#8a9aa8" }}>to</span>
               <input type="date" value={fTo} onChange={e => setFTo(e.target.value)} style={selStyle} />

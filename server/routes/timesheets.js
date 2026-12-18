@@ -524,22 +524,34 @@ router.post("/api/admin/timesheets/unlock", requireAuth, requireTimesheetManager
 // GET /api/admin/timesheets?user_id=&project_id=&week=&from=&to=
 router.get("/api/admin/timesheets", requireAuth, requireTimesheetManager, async (req, res) => {
   const { week, user_id, project_id, from, to } = req.query;
-  let query = supabase
-    .from("timesheets")
-    .select("*, projects(id, name, job_number), project_extra_types(id, label)")
-    .order("entry_date", { ascending: false });
-  if (user_id) query = query.eq("user_id", user_id);
-  if (project_id) query = query.eq("project_id", project_id);
-  if (week) {
-    const fri = new Date(week);
-    fri.setDate(fri.getDate() + 4);
-    query = query.gte("entry_date", week).lte("entry_date", fri.toISOString().split("T")[0]);
+  // A fresh query per page: the API caps each response at 1,000 rows, so without
+  // paging the reports silently lost every entry older than the newest 1,000.
+  const buildQuery = () => {
+    let query = supabase
+      .from("timesheets")
+      .select("*, projects(id, name, job_number), project_extra_types(id, label)")
+      .order("entry_date", { ascending: false })
+      .order("id", { ascending: true }); // stable tiebreak so pages never overlap or skip
+    if (user_id) query = query.eq("user_id", user_id);
+    if (project_id) query = query.eq("project_id", project_id);
+    if (week) {
+      const fri = new Date(week);
+      fri.setDate(fri.getDate() + 4);
+      query = query.gte("entry_date", week).lte("entry_date", fri.toISOString().split("T")[0]);
+    }
+    if (from) query = query.gte("entry_date", from);
+    if (to) query = query.lte("entry_date", to);
+    return query;
+  };
+  const PAGE = 1000;
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await buildQuery().range(offset, offset + PAGE - 1);
+    if (error) return res.status(500).json({ error: error.message });
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE) break;
   }
-  if (from) query = query.gte("entry_date", from);
-  if (to) query = query.lte("entry_date", to);
-  const { data, error } = await query;
-  if (error) return res.status(500).json({ error: error.message });
-  res.json(data);
+  res.json(rows);
 });
 
 // PATCH /api/admin/timesheets/:id

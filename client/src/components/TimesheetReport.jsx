@@ -8,6 +8,7 @@ import { datePreset, toCsv, downloadCsv, filterSummary } from "../utils/reportEx
 import { DESIGN_GROUND, DESIGN_TEXT, TIMESHEETS_FULL, COMPARE_FULL } from "../constants";
 import { useDrillStack, DrillBreadcrumb, DrillView } from "./timesheetDrill";
 import OvertimeReview from "./OvertimeReview";
+import DatePresets, { DateRangeBar } from "./DatePresets";
 
 const CHART_COLORS = [
   TIMESHEETS_FULL, "#2a6496", COMPARE_FULL, "#7a6aaa", "#c28a20",
@@ -299,6 +300,7 @@ export default function TimesheetReport({ onBack, isAdmin = false }) {
           <>
             <DrillBreadcrumb rootLabel="Reports & Analytics" stack={drill.stack} onNavigate={(i) => drill.popTo(i)} />
             <div style={{ marginTop: 16 }}>
+              <DateRangeBar from={filterFrom} to={filterTo} onChange={(f, t) => { setFilterFrom(f); setFilterTo(t); }} />
               <DrillView
                 frame={drill.stack[drill.stack.length - 1]}
                 entries={fEntries}
@@ -326,15 +328,7 @@ export default function TimesheetReport({ onBack, isAdmin = false }) {
             {projects.map(p => <option key={p.id} value={p.id}>{p.job_number ? `${p.job_number} — ${p.name}` : p.name}</option>)}
           </select>
 
-          <div style={{ display: "flex", gap: 4 }}>
-            {[["This week","week"],["Month","month"],["Quarter","quarter"],["Year","year"]].map(([label, key]) => (
-              <button key={key} type="button"
-                onClick={() => { const p = datePreset(key); setFilterFrom(p.from); setFilterTo(p.to); }}
-                style={{ ...selStyle, cursor: "pointer", background: "#f4f7f9" }}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <DatePresets from={filterFrom} to={filterTo} onChange={(f, t) => { setFilterFrom(f); setFilterTo(t); }} />
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 12, color: "#8a9aa8" }}>From</span>

@@ -13,6 +13,7 @@ import { api } from "../api/client";
 import { datePreset, toCsv, downloadCsv, filterSummary, isoDate } from "../utils/reportExport";
 import { DESIGN_GROUND, DESIGN_TEXT, TIMESHEETS_FULL, COMPARE_FULL } from "../constants";
 import { DrillBreadcrumb } from "./timesheetDrill";
+import DatePresets from "./DatePresets";
 
 const OT_COLOR = "#8a6a3a"; // overtime amber — same as the rest of Timesheets
 
@@ -296,7 +297,7 @@ export default function OvertimeReview({ onBack, initialFilters = {} }) {
         <div style={{ marginTop: 16 }}>
           <h3 style={{ margin: "0 0 2px", fontSize: 18, fontWeight: 400, color: DESIGN_TEXT }}>{personName(personId)}</h3>
           <div style={{ fontSize: 12, color: "#8a9aa8", marginBottom: 16 }}>
-            {(filterFrom && filterTo) ? `Within current filter: ${filterFrom} → ${filterTo}` : "All dates"}
+            {(filterFrom || filterTo) ? `Within current filter: ${filterFrom || "start"} → ${filterTo || "today"}` : "All dates"}
             {(filterFrom || filterTo) && (
               <button onClick={() => { setFilterFrom(""); setFilterTo(""); }}
                 style={{ marginLeft: 10, background: "none", border: "none", color: TIMESHEETS_FULL, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0 }}>
@@ -360,15 +361,7 @@ export default function OvertimeReview({ onBack, initialFilters = {} }) {
             <option value="">All projects</option>
             {projects.map(p => <option key={p.id} value={p.id}>{p.job_number ? `${p.job_number} — ${p.name}` : p.name}</option>)}
           </select>
-          <div style={{ display: "flex", gap: 4 }}>
-            {[["This week", "week"], ["Month", "month"], ["Quarter", "quarter"], ["Year", "year"]].map(([label, key]) => (
-              <button key={key} type="button"
-                onClick={() => { const p = datePreset(key); setFilterFrom(p.from); setFilterTo(p.to); }}
-                style={{ ...selStyle, cursor: "pointer", background: "#f4f7f9" }}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <DatePresets from={filterFrom} to={filterTo} onChange={(f, t) => { setFilterFrom(f); setFilterTo(t); }} />
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 12, color: "#8a9aa8" }}>From</span>
             <input type="date" value={filterFrom} onChange={e => setFilterFrom(e.target.value)} style={selStyle} />
